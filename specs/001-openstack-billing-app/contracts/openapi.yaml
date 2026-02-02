@@ -1,0 +1,188 @@
+openapi: 3.0.0
+info:
+  title: OpenStack Billing API
+  description: API for the centralized OpenStack Billing Application.
+  version: "1.0.0"
+
+servers:
+  - url: /api/v1
+
+paths:
+  /tenants:
+    get:
+      summary: List All Tenants
+      description: Retrieves a paginated list of all customer tenants configured in the billing system.
+      operationId: listTenants
+      tags:
+        - Tenants
+      responses:
+        '200':
+          description: A list of tenants.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Tenant'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+
+  /tenants/{tenantId}:
+    get:
+      summary: Get Tenant Details
+      description: Retrieves the details for a single customer tenant, including their OpenStack ID.
+      operationId: getTenantById
+      tags:
+        - Tenants
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          description: The unique ID of the tenant.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The tenant details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden - User does not have permission to view this tenant.
+        '404':
+          description: Tenant not found.
+
+  /tenants/{tenantId}/billing-reports:
+    get:
+      summary: List Billing Reports for a Tenant
+      description: Retrieves a paginated list of billing reports for a specific tenant.
+      operationId: listBillingReportsForTenant
+      tags:
+        - Billing Reports
+      parameters:
+        - name: tenantId
+          in: path
+          required: true
+          description: The unique ID of the tenant.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: A list of billing reports.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BillingReport'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Tenant not found.
+
+  /billing-reports/{reportId}:
+    get:
+      summary: Get Billing Report Details
+      description: Retrieves the full details of a single billing report, including all usage metrics line items.
+      operationId: getBillingReportById
+      tags:
+        - Billing Reports
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          description: The unique ID of the billing report.
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The full billing report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillingReportWithDetails'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Forbidden
+        '404':
+          description: Report not found.
+
+components:
+  schemas:
+    Tenant:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        openstack_id:
+          type: string
+          format: uuid
+        enabled:
+          type: boolean
+
+    BillingReport:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+          format: uuid
+        period_start:
+          type: string
+          format: date-time
+        period_end:
+          type: string
+          format: date-time
+        total_cost:
+          type: number
+          format: decimal
+        status:
+          type: string
+          enum: [draft, finalized, paid, void]
+
+    UsageMetric:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        metric_name:
+          type: string
+        quantity_used:
+          type: number
+          format: decimal
+        cost_per_unit:
+          type: number
+          format: decimal
+        total_cost:
+          type: number
+          format: decimal
+
+    BillingReportWithDetails:
+      allOf:
+        - $ref: '#/components/schemas/BillingReport'
+        - type: object
+          properties:
+            usage_metrics:
+              type: array
+              items:
+                $ref: '#/components/schemas/UsageMetric'
+            raw_metrics_link:
+              type: string
+              description: "A link to download the raw metrics payload used for this report."
